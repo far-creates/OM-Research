@@ -1,0 +1,48 @@
+appId: ai.ml.omresearchhub
+productName: OM Research Hub
+copyright: Copyright © 2026 OM Research Hub
+
+directories:
+  output: release
+  buildResources: build
+
+# No auto-publish: the repo has no remote yet, and publishing is a deliberate step.
+publish: null
+
+# asar is off on purpose: the packaged Next server is launched as a child Node
+# process and reads .next and node_modules from disk.
+asar: false
+npmRebuild: false
+
+files:
+  - electron/**/*
+  - .next/**/*
+  - public/**/*
+  - scripts/**/*
+  - package.json
+  - "!release/**/*"
+  - "!*.map"
+
+# pypdf is pure Python: ship it beside the app so the packaged build works with
+# whatever python3 the user already has on PATH.
+extraResources:
+  - from: .venv/lib/python3.11/site-packages
+    to: python-lib
+    filter:
+      - "pypdf/**"
+      - "pypdf-*.dist-info/**"
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Education
+
+mac:
+  target:
+    - dmg
+  category: public.app-category.education
+
+win:
+  target:
+    - nsis

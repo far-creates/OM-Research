@@ -1,0 +1,136 @@
+import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
+import path from "node:path";
+import { seedPapers, seedQuestions, seedStations, seedSessions } from "./fixtures/seed-data";
+
+const DB_DIR = path.join(process.cwd(), ".data");
+const DB_PATH = process.env.RESEARCH_HUB_DB ?? path.join(DB_DIR, "research-hub.db");
+
+let db: DatabaseSync | null = null;
+
+function migrate(conn: DatabaseSync) {
+  conn.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS stations (
+      id          TEXT PRIMARY KEY,
+      name        TEXT NOT NULL,
+      summary     TEXT NOT NULL,
+      folder_path TEXT NOT NULL,
+      created_at  TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS papers (
+      id            TEXT PRIMARY KEY,
+      station_id    TEXT NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+      title         TEXT NOT NULL,
+      authors       TEXT NOT NULL,
+      year          INTEGER NOT NULL,
+      page_count    INTEGER NOT NULL,
+      current_page  INTEGER NOT NULL DEFAULT 0,
+      minutes_left  INTEGER NOT NULL DEFAULT 0,
+      last_opened   TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS questions (
+      id         TEXT PRIMARY KEY,
+      paper_id   TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+      body       TEXT NOT NULL,
+      answered   INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS providers (
+      id      TEXT PRIMARY KEY,
+      name    TEXT NOT NULL,
+      model   TEXT NOT NULL,
+      env_key TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS focus_sessions (
+      id         TEXT PRIMARY KEY,
+      station_id TEXT REFERENCES stations(id) ON DELETE SET NULL,
+      started_at TEXT NOT NULL,
+      minutes    INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_papers_station ON papers(station_id);
+    CREATE INDEX IF NOT EXISTS idx_focus_started ON focus_sessions(started_at);
+  `);
+}
+
+function seedIfEmpty(conn: DatabaseSync) {
+  const { count } = conn.prepare("SELECT COUNT(*) AS count FROM stations").get() as {
+    count: number;
+  };
+  if (count > 0) return;
+
+  const now = Date.now();
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+
+  conn.exec("BEGIN");
+  try {
+    const insertStation = conn.prepare(
+      "INSERT INTO stations (id, name, summary, folder_path, created_at) VALUES (?, ?, ?, ?, ?)",
+    );
+    for (const station of seedStations) {
+      insertStation.run(station.id, station.name, station.summary, station.folderPath, ago(station.createdMsAgo));
+    }
+
+    const insertPaper = conn.prepare(
+      `INSERT INTO papers (id, station_id, title, authors, year, page_count, current_page, minutes_left, last_opened)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const paper of seedPapers) {
+      insertPaper.run(
+        paper.id,
+        paper.stationId,
+        paper.title,
+        paper.authors,
+        paper.year,
+        paper.pageCount,
+        paper.currentPage,
+        paper.minutesLeft,
+        ago(paper.openedMsAgo),
+      );
+    }
+
+    const insertQuestion = conn.prepare(
+      "INSERT INTO questions (id, paper_id, body, answered, created_at) VALUES (?, ?, ?, ?, ?)",
+    );
+    for (const question of seedQuestions) {
+      insertQuestion.run(question.id, question.paperId, question.body, question.answered ? 1 : 0, ago(question.createdMsAgo));
+    }
+
+    const insertProvider = conn.prepare(
+      "INSERT INTO providers (id, name, model, env_key) VALUES (?, ?, ?, ?)",
+    );
+    insertProvider.run("gemini", "Google Gemini", "gemini-2.5-pro", "GEMINI_API_KEY");
+    insertProvider.run("openai", "OpenAI", "gpt-5.1", "OPENAI_API_KEY");
+    insertProvider.run("anthropic", "Anthropic", "claude-sonnet-4-5", "ANTHROPIC_API_KEY");
+
+    const insertSession = conn.prepare(
+      "INSERT INTO focus_sessions (id, station_id, started_at, minutes) VALUES (?, ?, ?, ?)",
+    );
+    for (const session of seedSessions(now)) {
+      insertSession.run(session.id, session.stationId, session.startedAt, session.minutes);
+    }
+
+    conn.exec("COMMIT");
+  } catch (error) {
+    conn.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function getDb(): DatabaseSync {
+  if (db) return db;
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  db = new DatabaseSync(DB_PATH);
+  migrate(db);
+  seedIfEmpty(db);
+  return db;
+}
+
+export const dbPath = DB_PATH;
