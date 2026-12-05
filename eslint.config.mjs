@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "release/**",
+    // Vendored pdf.js worker: minified third-party build, not our source.
+    "public/**",
   ]),
   {
     // The Electron main and preload processes are CommonJS by definition.

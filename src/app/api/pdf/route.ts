@@ -3,7 +3,7 @@ import { extractPdf } from "@/lib/pdf";
 
 export const runtime = "nodejs";
 
-type Body = { path?: unknown; pages?: unknown };
+type Body = { path?: unknown; pages?: unknown; full?: unknown };
 
 export async function POST(request: Request) {
   let body: Body;
@@ -18,6 +18,6 @@ export async function POST(request: Request) {
   }
 
   const pages = typeof body.pages === "string" ? body.pages : undefined;
-  const { status, result } = await extractPdf(body.path, pages);
+  const { status, result } = await extractPdf(body.path, pages, { full: body.full === true });
   return NextResponse.json(result, { status });
 }

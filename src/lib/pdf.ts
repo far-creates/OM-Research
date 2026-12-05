@@ -1,5 +1,6 @@
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -14,52 +15,180 @@ const PYTHON_CANDIDATES = [
   path.join(process.cwd(), ".venv", "bin", "python"),
 ].filter((candidate): candidate is string => Boolean(candidate));
 
-function resolvePython() {
-  for (const candidate of PYTHON_CANDIDATES) {
-    if (fs.existsSync(/*turbopackIgnore: true*/ candidate)) return candidate;
-  }
-  return "python3";
+/** Interpreter probed for pypdf once per process; a bare `.venv` can exist without it. */
+let pythonWithPypdf: string | null | undefined;
+
+function hasPypdf(python: string) {
+  const probe = spawnSync(python, ["-c", "import pypdf"], { timeout: 15_000, stdio: "ignore" });
+  return probe.status === 0;
 }
 
-const SCRIPT = path.join(process.cwd(), "scripts", "pdf_extract.py");
+function resolvePython() {
+  if (pythonWithPypdf !== undefined) return pythonWithPypdf ?? "python3";
+  for (const candidate of PYTHON_CANDIDATES) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ candidate) && hasPypdf(candidate)) {
+      pythonWithPypdf = candidate;
+      return candidate;
+    }
+  }
+  // PATH `python3` is the last resort; the script reports the missing module
+  // with an install hint rather than failing silently.
+  pythonWithPypdf = hasPypdf("python3") ? "python3" : null;
+  return pythonWithPypdf ?? "python3";
+}
 
-export type ExtractedPage = { page: number; chars: number; preview: string; error?: string };
+const EXTRACT_SCRIPT = path.join(process.cwd(), "scripts", "pdf_extract.py");
+const OPS_SCRIPT = path.join(process.cwd(), "scripts", "pdf_ops.py");
+
+export type ExtractedPage = { page: number; chars: number; preview: string; text?: string; error?: string };
+export type PageSize = { page: number; width: number; height: number };
 
 export type ExtractionResult =
-  | { ok: true; pageCount: number; title: string | null; pages: ExtractedPage[] }
+  | {
+      ok: true;
+      pageCount: number;
+      title: string | null;
+      pages: ExtractedPage[];
+      metadata?: Record<string, string>;
+      sizes?: PageSize[];
+      truncated?: boolean;
+    }
   | { ok: false; error: string };
 
-/** Validates the path, then shells out to scripts/pdf_extract.py. Never throws. */
+/** Paths the reader accepts: absolute .pdf files that exist and are not directories. */
+export function checkPdfPath(requestedPath: string): { ok: true; path: string } | { ok: false; error: string; status: number } {
+  if (!requestedPath || !requestedPath.trim()) {
+    return { ok: false, error: "No file path given", status: 400 };
+  }
+  const filePath = path.resolve(requestedPath.trim());
+  if (path.extname(filePath).toLowerCase() !== ".pdf") {
+    return { ok: false, error: "Only .pdf files are supported", status: 400 };
+  }
+  if (!fs.existsSync(filePath)) {
+    return { ok: false, error: `No file at ${filePath}`, status: 404 };
+  }
+  return { ok: true, path: filePath };
+}
+
+function pageRange(value: string | undefined, allowAll = false) {
+  if (!value) return undefined;
+  if (allowAll && value.trim().toLowerCase() === "all") return "all";
+  return /^\d{1,4}(-\d{1,4})?$/.test(value.trim()) ? value.trim() : undefined;
+}
+
+/** The scripts print `{"ok":false,"error":"..."}` and exit non-zero; keep that reason. */
+function scriptError(error: unknown) {
+  const streams = error as { stdout?: string; stderr?: string } | null;
+  for (const stream of [streams?.stdout, streams?.stderr]) {
+    const start = stream ? stream.indexOf("{") : -1;
+    if (start < 0) continue;
+    try {
+      const parsed = JSON.parse(stream!.slice(start)) as { error?: unknown };
+      if (typeof parsed.error === "string" && parsed.error) return parsed.error;
+    } catch {
+      // Not JSON — fall through to the process message below.
+    }
+  }
+  return undefined;
+}
+
+function failure(error: unknown) {
+  const fromScript = scriptError(error);
+  if (fromScript) return fromScript;
+  const message = error instanceof Error ? error.message : "PDF extraction failed";
+  const notInstalled = message.includes("ENOENT");
+  return notInstalled
+    ? "Python is not available. Install python3 and run pip install -r requirements.txt"
+    : message;
+}
+
+/**
+ * Validates the path, then shells out to scripts/pdf_extract.py. Never throws.
+ * `full` returns cleaned page text (used by the AI panel and search), not just
+ * the preview the dashboard list needs.
+ */
 export async function extractPdf(
   requestedPath: string,
   pages?: string,
+  options: { full?: boolean } = {},
 ): Promise<{ status: number; result: ExtractionResult }> {
-  const filePath = path.resolve(requestedPath);
-  if (path.extname(filePath).toLowerCase() !== ".pdf") {
-    return { status: 400, result: { ok: false, error: "Only .pdf files are supported" } };
-  }
-  if (!fs.existsSync(filePath)) {
-    return { status: 404, result: { ok: false, error: `No file at ${filePath}` } };
+  const checked = checkPdfPath(requestedPath);
+  if (!checked.ok) {
+    return { status: checked.status, result: { ok: false, error: checked.error } };
   }
 
-  const range = pages && /^\d{1,3}(-\d{1,3})?$/.test(pages) ? pages : undefined;
-  const args = [SCRIPT, filePath, ...(range ? ["--pages", range] : [])];
+  const range = pageRange(pages, true);
+  const args = [
+    EXTRACT_SCRIPT,
+    checked.path,
+    ...(range ? ["--pages", range] : []),
+    ...(options.full ? ["--full"] : []),
+  ];
 
   try {
     const python = resolvePython();
-    const { stdout } = await run(python, args, { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 });
+    const { stdout } = await run(python, args, { timeout: 120_000, maxBuffer: 32 * 1024 * 1024 });
     return { status: 200, result: JSON.parse(stdout) as ExtractionResult };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "PDF extraction failed";
-    const notInstalled = message.includes("ENOENT");
-    return {
-      status: 500,
-      result: {
-        ok: false,
-        error: notInstalled
-          ? "Python is not available. Install python3 and run pip install -r requirements.txt"
-          : message,
-      },
-    };
+    return { status: 500, result: { ok: false, error: failure(error) } };
   }
 }
+
+export type PdfOpResult = { ok: true; out: string; pages: number } | { ok: false; error: string };
+
+/** Writes a derived PDF (split, merge, crop) through scripts/pdf_ops.py into `out`. */
+export async function runPdfOps(args: string[]): Promise<PdfOpResult> {
+  try {
+    const python = resolvePython();
+    const { stdout } = await run(python, [OPS_SCRIPT, ...args], {
+      timeout: 120_000,
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    return JSON.parse(stdout) as PdfOpResult;
+  } catch (error) {
+    return { ok: false, error: failure(error) };
+  }
+}
+
+export function exportsDir() {
+  const dir = path.join(process.cwd(), ".data", "reader-exports");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export type ExportedFile = { name: string; size: number; modified: string; download: string };
+
+/** Generated PDFs, newest first — the reader shows the last few. */
+export function listExports(): ExportedFile[] {
+  return fs
+    .readdirSync(exportsDir())
+    .filter((name) => name.toLowerCase().endsWith(".pdf"))
+    .map((name) => {
+      const stats = fs.statSync(path.join(exportsDir(), name));
+      return {
+        name,
+        size: stats.size,
+        modified: stats.mtime.toISOString(),
+        download: `/api/reader/download?name=${encodeURIComponent(name)}`,
+      };
+    })
+    .sort((a, b) => b.modified.localeCompare(a.modified));
+}
+
+/** Safe, readable output name: "attention.pdf" -> "attention-p2-4-2026-12-05.pdf". */
+export function exportName(basePdf: string, suffix: string) {
+  const stem = path
+    .basename(basePdf, path.extname(basePdf))
+    .replace(/[^a-zA-Z0-9-_ ]+/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 60) || "document";
+  const stamp = new Date().toISOString().slice(0, 10);
+  return `${stem}-${suffix}-${stamp}.pdf`;
+}
+
+export function scratchPath(name: string) {
+  return path.join(exportsDir(), name);
+}
+
+export const homeDir = os.homedir();
