@@ -42,6 +42,11 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+export function configuredProviderCount(): number {
+  const rows = getDb().prepare("SELECT env_key AS envKey FROM providers").all() as { envKey: string }[];
+  return rows.filter((row) => Boolean(process.env[row.envKey])).length;
+}
+
 export function getDashboard(): Dashboard {
   const db = getDb();
 

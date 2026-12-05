@@ -88,6 +88,10 @@ export function AppShell({
   topbarStatus: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const crumb =
+    [...workspaces, ...tools].find((item) => item.href !== "/" && pathname.startsWith(item.href))?.label ??
+    "This machine";
 
   useEffect(() => {
     if (!open) return;
@@ -165,7 +169,7 @@ export function AppShell({
               <span aria-hidden="true" className="px-2 text-line-strong">
                 /
               </span>
-              <span className="text-ink">This machine</span>
+              <span className="text-ink">{crumb}</span>
             </p>
 
             <div className="ml-auto flex items-center gap-2">{topbarStatus}</div>

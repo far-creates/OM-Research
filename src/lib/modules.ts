@@ -11,12 +11,12 @@ export const modules: ModuleDefinition[] = [
     slug: "stations",
     name: "Stations",
     summary:
-      "Stations are named views over folders of PDFs. The folder path is stored, so a renamed or moved folder is re-linked instead of lost.",
-    status: "in-build",
+      "Stations are named views over folders of PDFs. The folder is remembered by identity, so a renamed or moved folder is re-linked instead of lost.",
+    status: "preview",
     next: [
-      "Folder picker and on-disk indexing of PDFs",
-      "Detecting renamed or moved station folders",
-      "Per-station counts, tags and last-opened sorting",
+      "Reading progress per PDF in the station",
+      "Tags and last-opened sorting across stations",
+      "Watching a folder so new PDFs appear without a reload",
     ],
   },
   {

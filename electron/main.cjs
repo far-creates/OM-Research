@@ -100,6 +100,15 @@ function pickPdfFile() {
   return { path: result[0], name: path.basename(result[0]) };
 }
 
+function pickFolder() {
+  const result = dialog.showOpenDialogSync(mainWindow, {
+    title: "Choose a folder of PDFs",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (!result || result.length === 0) return null;
+  return { path: result[0], name: path.basename(result[0]) };
+}
+
 function sendMenuPdf(selection) {
   if (selection && mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(CHANNELS.menuOpenPdf, selection);
@@ -272,6 +281,7 @@ async function createWindow() {
 
 function registerIpc() {
   ipcMain.handle(CHANNELS.choosePdf, () => pickPdfFile());
+  ipcMain.handle(CHANNELS.chooseFolder, () => pickFolder());
 
   ipcMain.handle(CHANNELS.appInfo, () => ({
     version: app.getVersion(),
