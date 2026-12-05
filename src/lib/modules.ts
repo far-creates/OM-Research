@@ -8,30 +8,6 @@ export type ModuleDefinition = {
 
 export const modules: ModuleDefinition[] = [
   {
-    slug: "stations",
-    name: "Stations",
-    summary:
-      "Stations are named views over folders of PDFs. The folder is remembered by identity, so a renamed or moved folder is re-linked instead of lost.",
-    status: "preview",
-    next: [
-      "Reading progress per PDF in the station",
-      "Tags and last-opened sorting across stations",
-      "Watching a folder so new PDFs appear without a reload",
-    ],
-  },
-  {
-    slug: "reader",
-    name: "Reader",
-    summary:
-      "A single-paper reading surface: page text from Python, region crops, selection splitting and merge, inline memos, and AI chat scoped to the whole document or one crop.",
-    status: "in-build",
-    next: [
-      "PDF.js page rendering bound to the Python text extractor",
-      "Crop, split and merge selections stored as rows",
-      "Ask-this-paper chat with citation back to the crop",
-    ],
-  },
-  {
     slug: "canvas",
     name: "Canvas",
     summary:

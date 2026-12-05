@@ -51,6 +51,7 @@ export type ReaderState = { pdfPath: string; page: number; pageCount: number | n
 
 export type LibraryPaper = {
   path: string;
+  paperId: string;
   name: string;
   size: number;
   modified: string;
@@ -62,6 +63,43 @@ export type LibraryPaper = {
 };
 
 const now = () => new Date().toISOString();
+
+/** Stable, URL-safe id for a PDF path; the path itself never enters the URL. */
+export function registerPdfPath(pdfPath: string): string {
+  const normalized = path.resolve(pdfPath);
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id FROM papers_registry WHERE pdf_path = ?")
+    .get(normalized) as { id: string } | undefined;
+  if (existing) return existing.id;
+
+  const id = crypto.createHash("sha256").update(normalized).digest("hex").slice(0, 12);
+  db.prepare("INSERT OR IGNORE INTO papers_registry (id, pdf_path, created_at) VALUES (?, ?, ?)").run(
+    id,
+    normalized,
+    now(),
+  );
+  return id;
+}
+
+export function resolvePdfId(id: string): string | null {
+  if (!/^[a-f0-9]{12}$/.test(id)) return null;
+  const row = getDb().prepare("SELECT pdf_path FROM papers_registry WHERE id = ?").get(id) as
+    | { pdf_path: string }
+    | undefined;
+  return row ? String(row.pdf_path) : null;
+}
+
+/** Request bodies carry `paperId`; `path` stays accepted for older desktop builds. */
+export function pdfPathFromBody(body: Record<string, unknown>): string | null {
+  if (typeof body.paperId === "string") {
+    const resolved = resolvePdfId(body.paperId);
+    if (resolved) return resolved;
+  }
+  if (typeof body.path === "string" && body.path) return body.path;
+  return null;
+}
+
 
 function parseRects(value: unknown): Rect[] {
   try {
@@ -291,6 +329,7 @@ export function getLibrary(): { station: Station; papers: LibraryPaper[] }[] {
       const state = states.get(pdf.path);
       return {
         path: pdf.path,
+        paperId: registerPdfPath(pdf.path),
         name: pdf.name,
         size: pdf.size,
         modified: pdf.modified,
@@ -321,6 +360,7 @@ export function getRecentPapers(limit = 6): LibraryPaper[] {
     }
     papers.push({
       path: pdfPath,
+      paperId: registerPdfPath(pdfPath),
       name: path.basename(pdfPath),
       size: stats.size,
       modified: stats.mtime.toISOString(),

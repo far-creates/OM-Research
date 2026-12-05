@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
-import { createCrop, deleteCrop, listCrops, renameCrop, type Rect } from "@/lib/reader";
+import { createCrop, deleteCrop, pdfPathFromBody, renameCrop, type Rect } from "@/lib/reader";
 
 export const runtime = "nodejs";
-
-export async function GET(request: Request) {
-  const path = new URL(request.url).searchParams.get("path");
-  if (!path) return NextResponse.json({ ok: false, error: "`path` is required" }, { status: 400 });
-  return NextResponse.json({ ok: true, crops: listCrops(path) });
-}
 
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
@@ -16,10 +10,11 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, error: "Expected a JSON body" }, { status: 400 });
   }
+  const pdfPath = pdfPathFromBody(body);
   const page = Number(body.page);
   const rect = body.rect as Partial<Rect> | undefined;
-  if (typeof body.path !== "string" || !body.path || !Number.isFinite(page) || page < 1) {
-    return NextResponse.json({ ok: false, error: "`path` and `page` are required" }, { status: 400 });
+  if (!pdfPath || !Number.isFinite(page) || page < 1) {
+    return NextResponse.json({ ok: false, error: "`paperId` and `page` are required" }, { status: 400 });
   }
   const safe: Rect = {
     x: Math.min(1, Math.max(0, Number(rect?.x) || 0)),
@@ -31,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "That region is too small to crop" }, { status: 400 });
   }
   const crop = createCrop({
-    pdfPath: body.path,
+    pdfPath,
     page,
     name: typeof body.name === "string" ? body.name : "",
     rect: safe,
@@ -54,8 +49,15 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const id = new URL(request.url).searchParams.get("id");
-  if (!id) return NextResponse.json({ ok: false, error: "`id` is required" }, { status: 400 });
-  deleteCrop(id);
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Expected a JSON body" }, { status: 400 });
+  }
+  if (typeof body.id !== "string" || !body.id) {
+    return NextResponse.json({ ok: false, error: "`id` is required" }, { status: 400 });
+  }
+  deleteCrop(body.id);
   return NextResponse.json({ ok: true });
 }

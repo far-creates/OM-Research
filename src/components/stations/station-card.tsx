@@ -16,7 +16,7 @@ const STATE_META: Record<FolderState, { label: string; className: string; icon: 
   missing: { label: "Folder not found", className: "bg-[var(--danger)]/10 text-[var(--danger)]", icon: FolderX },
 };
 
-export function StationCard({ station }: { station: Station }) {
+export function StationCard({ station, paperIds }: { station: Station; paperIds: Record<string, string> }) {
   const [state, formAction, pending] = useActionState(locateStationFolderAction, initialStationState);
   const desktop = useDesktop();
   const folderRef = useRef<HTMLInputElement>(null);
@@ -24,7 +24,8 @@ export function StationCard({ station }: { station: Station }) {
   const Icon = meta.icon;
 
   async function pickFolder() {
-    const picked = await desktop?.chooseFolder();
+    if (!desktop) return;
+    const picked = await desktop.chooseFolder();
     if (picked && folderRef.current) folderRef.current.value = picked.path;
   }
 
@@ -63,7 +64,7 @@ export function StationCard({ station }: { station: Station }) {
             {station.pdfs.map((pdf) => (
               <li key={pdf.path}>
                 <Link
-                  href={`/reader?path=${encodeURIComponent(pdf.path)}`}
+                  href={`/reader/${paperIds[pdf.path] ?? ""}`}
                   className="group flex min-h-11 items-center gap-2.5 px-4 py-2 hover:bg-surface-2"
                 >
                   <FileText size={13} aria-hidden="true" className="shrink-0 text-faint group-hover:text-accent" />
@@ -102,16 +103,16 @@ export function StationCard({ station }: { station: Station }) {
             {desktop ? (
               <button
                 type="button"
-                onClick={pickFolder}
+                onClick={() => void pickFolder()}
                 className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 text-2xs font-medium hover:bg-surface-2"
               >
-                Browse
+                Browse…
               </button>
             ) : null}
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] bg-accent px-2.5 text-2xs font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+              className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] bg-accent px-2.5 text-2xs font-medium text-white hover:bg-accent-hover disabled:opacity-60"
             >
               {pending ? "Checking…" : "Link"}
             </button>

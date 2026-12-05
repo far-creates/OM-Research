@@ -43,9 +43,9 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
           href={item.href}
           onClick={onNavigate}
           aria-current={active ? "page" : undefined}
-          className={`group flex min-h-11 items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 text-sm transition-colors duration-[var(--dur-fast)] ${
+          className={`group relative flex min-h-11 items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 text-sm transition-colors duration-[var(--dur-fast)] ${
             active
-              ? "bg-surface font-medium text-ink shadow-[var(--shadow-1)] ring-1 ring-line"
+              ? "bg-accent-soft font-medium text-ink ring-1 ring-accent-line"
               : "text-muted hover:bg-sunken hover:text-ink"
           }`}
         >
@@ -56,9 +56,6 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
             className={active ? "text-accent" : "text-faint group-hover:text-muted"}
           />
           <span>{item.label}</span>
-          {active ? (
-            <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
-          ) : null}
         </Link>
       </li>
     );

@@ -7,7 +7,7 @@ import type { AiMessage, ProviderInfo } from "@/types/reader";
 type Selection = { page: number; text: string; rects: unknown[] } | null;
 
 type Props = {
-  pdfPath: string;
+  paperId: string;
   threadKey: string;
   page: number;
   pageCount: number;
@@ -24,7 +24,7 @@ const scopes = [
   { id: "crop", label: "Crop" },
 ] as const;
 
-export function AiPanel({ pdfPath, threadKey, page, pageCount, providers, messages, selection, cropName, onMessages }: Props) {
+export function AiPanel({ paperId, threadKey, page, pageCount, providers, messages, selection, cropName, onMessages }: Props) {
   const configured = providers.filter((provider) => provider.configured);
   const [provider, setProvider] = useState(configured[0]?.id ?? "");
   const [scope, setScope] = useState<(typeof scopes)[number]["id"]>(cropName ? "crop" : "pages");
@@ -52,11 +52,12 @@ export function AiPanel({ pdfPath, threadKey, page, pageCount, providers, messag
     setQuestion("");
 
     try {
-      const response = await fetch(`/api/reader/chat?page=${page}`, {
+      const response = await fetch("/api/reader/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          path: pdfPath,
+          paperId,
+          page,
           threadKey,
           scope,
           pages: range,
@@ -97,9 +98,13 @@ export function AiPanel({ pdfPath, threadKey, page, pageCount, providers, messag
 
   const refresh = async () => {
     try {
-      const response = await fetch(`/api/reader/chat?threadKey=${encodeURIComponent(threadKey)}`);
-      const data = (await response.json()) as { ok: boolean; messages?: AiMessage[] };
-      if (data.ok && data.messages) onMessages(data.messages);
+      const response = await fetch("/api/reader/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ paperId, page: "history", threadKey }),
+      });
+      const data = (await response.json()) as { ok: boolean; history?: AiMessage[] };
+      if (data.ok && data.history) onMessages(data.history);
     } catch {
       // keep the visible thread; the next send reloads it again
     }

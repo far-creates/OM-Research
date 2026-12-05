@@ -6,6 +6,7 @@ import { StationCard } from "@/components/stations/station-card";
 import { StationForm } from "@/components/stations/station-form";
 import { getStations } from "@/lib/stations";
 import { configuredProviderCount } from "@/lib/queries";
+import { registerPdfPath } from "@/lib/reader";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
 
 export default function StationsPage() {
   const stations = getStations();
+  const paperIds = Object.fromEntries(
+    stations.flatMap((station) => station.pdfs.map((pdf) => [pdf.path, registerPdfPath(pdf.path)])),
+  ) as Record<string, string>;
   const pdfs = stations.reduce((sum, station) => sum + station.pdfs.length, 0);
   const missing = stations.filter((station) => station.state === "missing").length;
 
@@ -65,7 +69,7 @@ export default function StationsPage() {
         {stations.length > 0 ? (
           <section aria-label="Stations" className="grid gap-3 md:grid-cols-2">
             {stations.map((station) => (
-              <StationCard key={station.id} station={station} />
+              <StationCard key={station.id} station={station} paperIds={paperIds} />
             ))}
           </section>
         ) : (

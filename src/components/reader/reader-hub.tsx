@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, FileText, FolderOpen, Search } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, FolderOpen, Search, Upload } from "lucide-react";
 import type { LibraryPaper } from "@/types/reader";
+import { useDesktop } from "@/components/desktop/use-desktop";
 
 type Group = { id: string; name: string; path: string; state: string; papers: LibraryPaper[] };
 
@@ -23,18 +24,24 @@ function progressLabel(paper: LibraryPaper) {
 export function ReaderHub({
   groups,
   recent,
-  samplePath,
   dbPath,
+  openError,
+  samplePaperId,
 }: {
   groups: Group[];
   recent: LibraryPaper[];
-  samplePath: string;
   dbPath: string;
+  openError?: string;
+  samplePaperId: string;
 }) {
   const router = useRouter();
+  const desktop = useDesktop();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [pathInput, setPathInput] = useState("");
-  const [pathError, setPathError] = useState("");
+  const [pathError, setPathError] = useState(openError ?? "");
+  const [openingFile, setOpeningFile] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -55,19 +62,72 @@ export function ReaderHub({
   const total = groups.reduce((sum, group) => sum + group.papers.length, 0);
   const shown = filtered.reduce((sum, group) => sum + group.papers.length, 0);
 
-  const openPath = (event: React.FormEvent) => {
-    event.preventDefault();
-    const value = pathInput.trim();
-    if (!value) {
-      setPathError("Paste the full path of a PDF on this machine");
-      return;
+  const openLocalFile = async () => {
+    if (openingFile) return;
+    if (desktop) {
+      setOpeningFile(true);
+      try {
+        const selection = await desktop.choosePdf();
+        if (selection) await openPathValue(selection.path);
+      } finally {
+        setOpeningFile(false);
+      }
     }
-    if (!value.toLowerCase().endsWith(".pdf")) {
-      setPathError("The reader opens .pdf files");
-      return;
+  };
+
+  const openPathValue = async (value: string) => {
+    const cleaned = value.trim().replace(/^["'`]|["'`]$/g, "").trim();
+    if (!cleaned) {
+      setPathError("Choose a PDF, or paste a path and press Open path");
+      return false;
     }
+    setOpeningFile(true);
     setPathError("");
-    router.push(`/reader?path=${encodeURIComponent(value)}`);
+    try {
+      const response = await fetch("/api/reader/resolve", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: cleaned }),
+      });
+      const data = (await response.json()) as { ok: boolean; paperId?: string; error?: string };
+      if (!data.ok || !data.paperId) throw new Error(data.error ?? "That path cannot be opened");
+      router.push(`/reader/${data.paperId}`);
+      return true;
+    } catch (issue) {
+      setPathError(issue instanceof Error ? issue.message : "That path cannot be opened");
+      return false;
+    } finally {
+      setOpeningFile(false);
+    }
+  };
+
+  const openPath = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await openPathValue(pathInput);
+  };
+
+  const uploadFile = async (file: File) => {
+    setOpeningFile(true);
+    setPathError("");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/reader/upload", { method: "POST", body });
+      const data = (await response.json()) as { ok: boolean; paperId?: string; error?: string };
+      if (!data.ok || !data.paperId) throw new Error(data.error ?? "That file could not be opened");
+      router.push(`/reader/${data.paperId}`);
+    } catch (issue) {
+      setPathError(issue instanceof Error ? issue.message : "That file could not be opened");
+    } finally {
+      setOpeningFile(false);
+    }
+  };
+
+  const onDrop = (event: React.DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) void uploadFile(file);
   };
 
   return (
@@ -84,43 +144,87 @@ export function ReaderHub({
         </p>
       </header>
 
-      <section aria-label="Open a PDF by path" className="card p-4 sm:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold">Open a file by path</h2>
-            <p className="mt-0.5 text-xs text-muted">Absolute paths only — the reader never guesses a folder.</p>
+      <section
+        aria-label="Open a PDF"
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={`card p-4 transition-colors sm:p-5 ${
+          dragging ? "border-accent bg-accent-soft/40" : ""
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">Open a paper</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Drop a PDF here, or choose one from this computer.
+            </p>
           </div>
-          <Link
-            href={`/reader?path=${encodeURIComponent(samplePath)}`}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-surface px-3 text-xs font-medium text-body transition-colors hover:border-line-strong hover:text-ink"
-          >
-            <BookOpen size={14} aria-hidden="true" />
-            Open the sample paper
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/reader/${samplePaperId}`}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-surface px-3 text-xs font-medium text-body transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <BookOpen size={14} aria-hidden="true" />
+              Open the sample paper
+            </Link>
+            {desktop ? (
+              <button
+                type="button"
+                onClick={() => void openLocalFile()}
+                disabled={openingFile}
+                className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+              >
+                <Upload size={16} aria-hidden="true" />
+                {openingFile ? "Opening…" : "Open PDF…"}
+              </button>
+            ) : (
+              <label
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${
+                  openingFile ? "opacity-60" : ""
+                }`}
+              >
+                <Upload size={16} aria-hidden="true" />
+                {openingFile ? "Opening…" : "Open PDF…"}
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  disabled={openingFile}
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void uploadFile(file);
+                  }}
+                />
+              </label>
+            )}
+          </div>
         </div>
-        <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={openPath}>
-          <label className="sr-only" htmlFor="pdf-path">
-            PDF path
+
+        <form onSubmit={openPath} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label htmlFor="pdf-path" className="sr-only">
+            Path to a PDF on this computer
           </label>
           <input
             id="pdf-path"
             value={pathInput}
-            onChange={(event) => {
-              setPathInput(event.target.value);
-              setPathError("");
-            }}
-            placeholder="/Users/you/Research/attention.pdf"
-            spellCheck={false}
-            className="min-h-11 w-full flex-1 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 font-mono text-xs text-ink placeholder:text-faint focus:border-accent focus:bg-surface focus:outline-none"
+            onChange={(event) => setPathInput(event.target.value)}
+            placeholder="/Users/you/Papers/attention.pdf"
             aria-invalid={pathError ? true : undefined}
             aria-describedby={pathError ? "pdf-path-error" : undefined}
+            className="min-h-9 min-w-0 flex-1 rounded-[var(--radius-sm)] border border-line bg-surface px-2.5 font-mono text-xs text-ink placeholder:text-faint focus:border-accent focus:outline-none"
           />
           <button
             type="submit"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+            disabled={openingFile}
+            className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-surface px-3 text-xs font-medium text-body transition-colors hover:border-line-strong hover:text-ink disabled:opacity-60"
           >
-            Open PDF
-            <ArrowRight size={14} aria-hidden="true" />
+            Open path
           </button>
         </form>
         {pathError ? (
@@ -128,6 +232,11 @@ export function ReaderHub({
             {pathError}
           </p>
         ) : null}
+        <p className="mt-2 text-2xs text-faint">
+          {desktop
+            ? "The desktop app opens the native file dialog."
+            : "In the browser, choose a file above; a path opens only a file the server can read."}
+        </p>
       </section>
 
       {recent.length > 0 ? (
@@ -140,10 +249,10 @@ export function ReaderHub({
           </div>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {recent.map((paper) => (
-              <li key={paper.path}>
+              <li key={paper.path} className="min-w-0">
                 <Link
-                  href={`/reader?path=${encodeURIComponent(paper.path)}`}
-                  className="group flex h-full flex-col gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface p-3 shadow-[var(--shadow-1)] transition-colors hover:border-accent-line hover:bg-accent-soft/40"
+                  href={`/reader/${paper.paperId}`}
+                  className="group flex h-full min-w-0 flex-col gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface p-3 shadow-[var(--shadow-1)] transition-colors hover:border-accent-line hover:bg-accent-soft/40"
                 >
                   <span className="flex items-center gap-2">
                     <FileText size={14} aria-hidden="true" className="text-accent" />
@@ -212,7 +321,7 @@ export function ReaderHub({
                   {group.papers.map((paper) => (
                     <li key={paper.path}>
                       <Link
-                        href={`/reader?path=${encodeURIComponent(paper.path)}`}
+                        href={`/reader/${paper.paperId}`}
                         className="flex min-h-12 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent-soft/40"
                       >
                         <FileText size={15} aria-hidden="true" className="shrink-0 text-faint" />

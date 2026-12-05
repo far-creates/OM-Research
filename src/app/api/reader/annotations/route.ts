@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   addAnnotation,
   deleteAnnotation,
-  listAnnotations,
+  pdfPathFromBody,
   updateAnnotation,
   type AnnotationKind,
   type Rect,
@@ -12,12 +12,6 @@ export const runtime = "nodejs";
 
 const KINDS: AnnotationKind[] = ["highlight", "note", "underline"];
 
-export async function GET(request: Request) {
-  const path = new URL(request.url).searchParams.get("path");
-  if (!path) return NextResponse.json({ ok: false, error: "`path` is required" }, { status: 400 });
-  return NextResponse.json({ ok: true, annotations: listAnnotations(path) });
-}
-
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try {
@@ -25,8 +19,9 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, error: "Expected a JSON body" }, { status: 400 });
   }
-  if (typeof body.path !== "string" || !body.path) {
-    return NextResponse.json({ ok: false, error: "`path` is required" }, { status: 400 });
+  const pdfPath = pdfPathFromBody(body);
+  if (!pdfPath) {
+    return NextResponse.json({ ok: false, error: "`paperId` is required" }, { status: 400 });
   }
   const page = Number(body.page);
   if (!Number.isFinite(page) || page < 1) {
@@ -34,7 +29,7 @@ export async function POST(request: Request) {
   }
   const kind = KINDS.includes(body.kind as AnnotationKind) ? (body.kind as AnnotationKind) : "highlight";
   const annotation = addAnnotation({
-    pdfPath: body.path,
+    pdfPath,
     page,
     cropId: typeof body.cropId === "string" ? body.cropId : null,
     kind,
@@ -61,8 +56,15 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const id = new URL(request.url).searchParams.get("id");
-  if (!id) return NextResponse.json({ ok: false, error: "`id` is required" }, { status: 400 });
-  deleteAnnotation(id);
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Expected a JSON body" }, { status: 400 });
+  }
+  if (typeof body.id !== "string" || !body.id) {
+    return NextResponse.json({ ok: false, error: "`id` is required" }, { status: 400 });
+  }
+  deleteAnnotation(body.id);
   return NextResponse.json({ ok: true });
 }

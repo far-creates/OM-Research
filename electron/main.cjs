@@ -200,11 +200,13 @@ function hardenSession() {
         ...details.responseHeaders,
         "Content-Security-Policy": [
           "default-src 'self'; " +
-            "script-src 'self' 'unsafe-inline'; " +
+            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
+            "worker-src 'self' blob:; " +
+            "child-src 'self' blob:; " +
             "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: blob:; " +
             "font-src 'self' data:; " +
-            "connect-src 'self'; " +
+            "connect-src 'self' blob: data:; " +
             "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
         ],
       },

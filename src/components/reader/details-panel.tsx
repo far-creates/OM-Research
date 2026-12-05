@@ -11,9 +11,9 @@ type Meta = {
   sizes: { page: number; width: number; height: number }[];
 };
 
-type Props = { pdfPath: string; fileName: string; size: number; meta: Meta | null; initialExports: Exported[] };
+type Props = { pdfPath: string; paperId: string; fileName: string; size: number; meta: Meta | null; initialExports: Exported[] };
 
-export function DetailsPanel({ pdfPath, fileName, size, meta, initialExports }: Props) {
+export function DetailsPanel({ pdfPath, paperId, fileName, size, meta, initialExports }: Props) {
   const [pages, setPages] = useState("");
   const [mergeInputs, setMergeInputs] = useState("");
   const [busy, setBusy] = useState("");
@@ -41,7 +41,7 @@ export function DetailsPanel({ pdfPath, fileName, size, meta, initialExports }: 
       const response = await fetch("/api/reader/ops", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, path: pdfPath, ...extra }),
+        body: JSON.stringify({ action, paperId, ...extra }),
       });
       const data = (await response.json()) as { ok: boolean; error?: string; out?: string; pages?: number; download?: string };
       if (!data.ok || !data.out || !data.download) {
