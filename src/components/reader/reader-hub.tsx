@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, FileText, FolderOpen, Search, Upload } from "lucide-react";
 import type { LibraryPaper } from "@/types/reader";
 import { useDesktop } from "@/components/desktop/use-desktop";
+import { FolderPicker } from "@/components/fs/folder-picker";
 
 type Group = { id: string; name: string; path: string; state: string; papers: LibraryPaper[] };
 
@@ -44,6 +45,7 @@ export function ReaderHub({
   const [pathInput, setPathInput] = useState("");
   const [pathError, setPathError] = useState("");
   const [openingFile, setOpeningFile] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -77,6 +79,15 @@ export function ReaderHub({
     }
     setPathError("");
     router.push(`/reader?path=${encodeURIComponent(value)}`);
+  };
+
+  const openPicker = async () => {
+    if (desktop) {
+      const selection = await desktop.choosePdf();
+      if (selection) router.push(`/reader?path=${encodeURIComponent(selection.path)}`);
+      return;
+    }
+    setPickerOpen(true);
   };
 
   const openLocalFile = async () => {
@@ -165,19 +176,29 @@ export function ReaderHub({
           <label className="sr-only" htmlFor="pdf-path">
             PDF path
           </label>
-          <input
-            id="pdf-path"
-            value={pathInput}
-            onChange={(event) => {
-              setPathInput(event.target.value);
-              setPathError("");
-            }}
-            placeholder="/Users/you/Research/attention.pdf"
-            spellCheck={false}
-            className="min-h-11 w-full flex-1 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 font-mono text-xs text-ink placeholder:text-faint focus:border-accent focus:bg-surface focus:outline-none"
-            aria-invalid={pathError ? true : undefined}
-            aria-describedby={pathError ? "pdf-path-error" : undefined}
-          />
+          <div className="flex min-h-11 w-full flex-1 items-center gap-1 rounded-[var(--radius-sm)] border border-line bg-surface-2 pl-3 focus-within:border-accent focus-within:bg-surface">
+            <input
+              id="pdf-path"
+              value={pathInput}
+              onChange={(event) => {
+                setPathInput(event.target.value);
+                setPathError("");
+              }}
+              placeholder="Pick a PDF, or paste a path"
+              spellCheck={false}
+              className="min-h-10 min-w-0 flex-1 bg-transparent font-mono text-xs text-ink placeholder:text-faint focus:outline-none"
+              aria-invalid={pathError ? true : undefined}
+              aria-describedby={pathError ? "pdf-path-error" : undefined}
+            />
+            <button
+              type="button"
+              onClick={openPicker}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium text-body transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              <FolderOpen size={14} aria-hidden="true" />
+              Browse…
+            </button>
+          </div>
           <button
             type="submit"
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
@@ -193,6 +214,17 @@ export function ReaderHub({
         ) : null}
       </section>
 
+      <FolderPicker
+        open={pickerOpen}
+        mode="pdf"
+        title="Choose a PDF"
+        onClose={() => setPickerOpen(false)}
+        onPick={(picked) => {
+          setPickerOpen(false);
+          router.push(`/reader?path=${encodeURIComponent(picked)}`);
+        }}
+      />
+
       {recent.length > 0 ? (
         <section aria-labelledby="recent-heading">
           <div className="flex items-baseline justify-between gap-3">
@@ -203,10 +235,10 @@ export function ReaderHub({
           </div>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {recent.map((paper) => (
-              <li key={paper.path}>
+              <li key={paper.path} className="min-w-0">
                 <Link
                   href={`/reader?path=${encodeURIComponent(paper.path)}`}
-                  className="group flex h-full flex-col gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface p-3 shadow-[var(--shadow-1)] transition-colors hover:border-accent-line hover:bg-accent-soft/40"
+                  className="group flex h-full min-w-0 flex-col gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface p-3 shadow-[var(--shadow-1)] transition-colors hover:border-accent-line hover:bg-accent-soft/40"
                 >
                   <span className="flex items-center gap-2">
                     <FileText size={14} aria-hidden="true" className="text-accent" />

@@ -1,16 +1,18 @@
 "use client";
 
 import { FolderOpen, Plus } from "lucide-react";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createStationAction } from "@/app/stations/actions";
 import { initialStationState } from "@/app/stations/state";
 import { useDesktop } from "@/components/desktop/use-desktop";
+import { FolderPicker } from "@/components/fs/folder-picker";
 
 export function StationForm() {
   const [state, formAction, pending] = useActionState(createStationAction, initialStationState);
   const desktop = useDesktop();
   const formRef = useRef<HTMLFormElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     if (state.status !== "ok") return;
@@ -18,8 +20,12 @@ export function StationForm() {
   }, [state]);
 
   async function pickFolder() {
-    const picked = await desktop?.chooseFolder();
-    if (picked && folderRef.current) folderRef.current.value = picked.path;
+    if (desktop) {
+      const picked = await desktop.chooseFolder();
+      if (picked && folderRef.current) folderRef.current.value = picked.path;
+      return;
+    }
+    setPickerOpen(true);
   }
 
   return (
@@ -53,16 +59,14 @@ export function StationForm() {
               autoComplete="off"
               className="h-10 min-w-0 flex-1 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 font-mono text-xs text-ink placeholder:text-faint focus:border-accent-line focus:bg-surface focus:outline-none"
             />
-            {desktop ? (
-              <button
-                type="button"
-                onClick={pickFolder}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 text-xs font-medium hover:bg-surface-2"
-              >
-                <FolderOpen size={14} aria-hidden="true" />
-                Browse
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => void pickFolder()}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 text-xs font-medium hover:bg-surface-2"
+            >
+              <FolderOpen size={14} aria-hidden="true" />
+              Browse…
+            </button>
           </span>
         </label>
       </div>
@@ -85,6 +89,17 @@ export function StationForm() {
           </p>
         ) : null}
       </div>
+
+      <FolderPicker
+        open={pickerOpen}
+        mode="folder"
+        title="Choose the folder of PDFs"
+        onClose={() => setPickerOpen(false)}
+        onPick={(picked) => {
+          setPickerOpen(false);
+          if (folderRef.current) folderRef.current.value = picked;
+        }}
+      />
     </form>
   );
 }
