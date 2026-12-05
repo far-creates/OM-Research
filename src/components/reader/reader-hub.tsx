@@ -6,14 +6,8 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, FileText, FolderOpen, Search, Upload } from "lucide-react";
 import type { LibraryPaper } from "@/types/reader";
 import { useDesktop } from "@/components/desktop/use-desktop";
-import { FolderPicker } from "@/components/fs/folder-picker";
 
 type Group = { id: string; name: string; path: string; state: string; papers: LibraryPaper[] };
-
-/** Quotes come along when a path is copied from a terminal or Finder. */
-function cleanPath(value: string) {
-  return value.trim().replace(/^["'`]|["'`]$/g, "").trim();
-}
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -30,22 +24,18 @@ function progressLabel(paper: LibraryPaper) {
 export function ReaderHub({
   groups,
   recent,
-  samplePath,
   dbPath,
 }: {
   groups: Group[];
   recent: LibraryPaper[];
-  samplePath: string;
   dbPath: string;
 }) {
   const router = useRouter();
   const desktop = useDesktop();
   const fileInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [pathInput, setPathInput] = useState("");
   const [pathError, setPathError] = useState("");
   const [openingFile, setOpeningFile] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -65,30 +55,6 @@ export function ReaderHub({
 
   const total = groups.reduce((sum, group) => sum + group.papers.length, 0);
   const shown = filtered.reduce((sum, group) => sum + group.papers.length, 0);
-
-  const openPath = (event: React.FormEvent) => {
-    event.preventDefault();
-    const value = cleanPath(pathInput);
-    if (!value) {
-      setPathError("Paste the full path of a PDF on this machine");
-      return;
-    }
-    if (!value.toLowerCase().endsWith(".pdf")) {
-      setPathError("The reader opens .pdf files");
-      return;
-    }
-    setPathError("");
-    router.push(`/reader?path=${encodeURIComponent(value)}`);
-  };
-
-  const openPicker = async () => {
-    if (desktop) {
-      const selection = await desktop.choosePdf();
-      if (selection) router.push(`/reader?path=${encodeURIComponent(selection.path)}`);
-      return;
-    }
-    setPickerOpen(true);
-  };
 
   const openLocalFile = async () => {
     if (openingFile) return;
@@ -136,15 +102,15 @@ export function ReaderHub({
         </p>
       </header>
 
-      <section aria-label="Open a PDF by path" className="card p-4 sm:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+      <section aria-label="Open a PDF" className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">Open a file</h2>
-            <p className="mt-0.5 text-xs text-muted">Pick a PDF, or paste its full path — quotes and ~ are handled.</p>
+            <h2 className="text-sm font-semibold">Open a paper</h2>
+            <p className="mt-0.5 text-xs text-muted">Choose a PDF from this computer — no paths to type.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/reader?path=${encodeURIComponent(samplePath)}`}
+              href="/reader?sample=1"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-surface px-3 text-xs font-medium text-body transition-colors hover:border-line-strong hover:text-ink"
             >
               <BookOpen size={14} aria-hidden="true" />
@@ -154,10 +120,10 @@ export function ReaderHub({
               type="button"
               onClick={() => void openLocalFile()}
               disabled={openingFile}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
-              <Upload size={14} aria-hidden="true" />
-              {openingFile ? "Opening…" : "Open a file…"}
+              <Upload size={16} aria-hidden="true" />
+              {openingFile ? "Opening…" : "Open a PDF…"}
             </button>
             <input
               ref={fileInput}
@@ -172,58 +138,12 @@ export function ReaderHub({
             />
           </div>
         </div>
-        <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={openPath}>
-          <label className="sr-only" htmlFor="pdf-path">
-            PDF path
-          </label>
-          <div className="flex min-h-11 w-full flex-1 items-center gap-1 rounded-[var(--radius-sm)] border border-line bg-surface-2 pl-3 focus-within:border-accent focus-within:bg-surface">
-            <input
-              id="pdf-path"
-              value={pathInput}
-              onChange={(event) => {
-                setPathInput(event.target.value);
-                setPathError("");
-              }}
-              placeholder="Pick a PDF, or paste a path"
-              spellCheck={false}
-              className="min-h-10 min-w-0 flex-1 bg-transparent font-mono text-xs text-ink placeholder:text-faint focus:outline-none"
-              aria-invalid={pathError ? true : undefined}
-              aria-describedby={pathError ? "pdf-path-error" : undefined}
-            />
-            <button
-              type="button"
-              onClick={openPicker}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium text-body transition-colors hover:bg-surface-2 hover:text-ink"
-            >
-              <FolderOpen size={14} aria-hidden="true" />
-              Browse…
-            </button>
-          </div>
-          <button
-            type="submit"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
-          >
-            Open PDF
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </form>
         {pathError ? (
-          <p id="pdf-path-error" role="alert" className="mt-2 text-xs text-[color:var(--danger)]">
+          <p id="pdf-path-error" role="alert" className="mt-3 text-xs text-[color:var(--danger)]">
             {pathError}
           </p>
         ) : null}
       </section>
-
-      <FolderPicker
-        open={pickerOpen}
-        mode="pdf"
-        title="Choose a PDF"
-        onClose={() => setPickerOpen(false)}
-        onPick={(picked) => {
-          setPickerOpen(false);
-          router.push(`/reader?path=${encodeURIComponent(picked)}`);
-        }}
-      />
 
       {recent.length > 0 ? (
         <section aria-labelledby="recent-heading">

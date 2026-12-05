@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { FileText, FolderCheck, FolderOpen, FolderSearch, FolderX } from "lucide-react";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useRef } from "react";
 import { locateStationFolderAction } from "@/app/stations/actions";
 import { initialStationState } from "@/app/stations/state";
 import { useDesktop } from "@/components/desktop/use-desktop";
-import { FolderPicker } from "@/components/fs/folder-picker";
 import { formatBytes } from "@/lib/format";
 import type { FolderState, Station } from "@/lib/stations";
 
@@ -21,17 +20,13 @@ export function StationCard({ station }: { station: Station }) {
   const [state, formAction, pending] = useActionState(locateStationFolderAction, initialStationState);
   const desktop = useDesktop();
   const folderRef = useRef<HTMLInputElement>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const meta = STATE_META[station.state];
   const Icon = meta.icon;
 
   async function pickFolder() {
-    if (desktop) {
-      const picked = await desktop.chooseFolder();
-      if (picked && folderRef.current) folderRef.current.value = picked.path;
-      return;
-    }
-    setPickerOpen(true);
+    if (!desktop) return;
+    const picked = await desktop.chooseFolder();
+    if (picked && folderRef.current) folderRef.current.value = picked.path;
   }
 
   return (
@@ -105,17 +100,19 @@ export function StationCard({ station }: { station: Station }) {
               autoComplete="off"
               className="h-9 min-w-0 flex-1 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-2.5 font-mono text-2xs text-ink placeholder:text-faint focus:border-accent-line focus:bg-surface focus:outline-none"
             />
-            <button
-              type="button"
-              onClick={pickFolder}
-              className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 text-2xs font-medium hover:bg-surface-2"
-            >
-              Browse…
-            </button>
+            {desktop ? (
+              <button
+                type="button"
+                onClick={() => void pickFolder()}
+                className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 text-2xs font-medium hover:bg-surface-2"
+              >
+                Browse…
+              </button>
+            ) : null}
             <button
               type="submit"
               disabled={pending}
-              className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] bg-accent px-2.5 text-2xs font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+              className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-sm)] bg-accent px-2.5 text-2xs font-medium text-white hover:bg-accent-hover disabled:opacity-60"
             >
               {pending ? "Checking…" : "Link"}
             </button>
@@ -130,17 +127,6 @@ export function StationCard({ station }: { station: Station }) {
           ) : null}
         </form>
       ) : null}
-
-      <FolderPicker
-        open={pickerOpen}
-        mode="folder"
-        title={`Choose the folder for ${station.name}`}
-        onClose={() => setPickerOpen(false)}
-        onPick={(picked) => {
-          setPickerOpen(false);
-          if (folderRef.current) folderRef.current.value = picked;
-        }}
-      />
     </article>
   );
 }

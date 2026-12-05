@@ -18,8 +18,15 @@ export const metadata: Metadata = {
   description: "Open a paper from a station, mark it up, crop a region and ask the AI about exact pages.",
 };
 
-export default async function ReaderPage({ searchParams }: { searchParams: Promise<{ path?: string }> }) {
-  const { path: requested } = await searchParams;
+export default async function ReaderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ path?: string; sample?: string }>;
+}) {
+  const { path: requested, sample } = await searchParams;
+  const samplePath = path.join(process.cwd(), "public", "samples", "reader-sample.pdf");
+  // The sample button links to `?sample=1` so the path is resolved here.
+  const target = sample === "1" ? samplePath : requested;
   const providers = listProviders();
   const configured = configuredProviderCount();
   const statusChip = (
@@ -29,7 +36,7 @@ export default async function ReaderPage({ searchParams }: { searchParams: Promi
     </span>
   );
 
-  if (!requested) {
+  if (!target) {
     const groups = getLibrary().map(({ station, papers }) => ({
       id: station.id,
       name: station.name,
@@ -38,16 +45,15 @@ export default async function ReaderPage({ searchParams }: { searchParams: Promi
       papers,
     }));
     const recent = getRecentPapers(4);
-    const samplePath = path.join(process.cwd(), "public", "samples", "reader-sample.pdf");
 
     return (
       <AppShell providerCount={configured} topbarStatus={statusChip}>
-        <ReaderHub groups={groups} recent={recent} samplePath={samplePath} dbPath=".data/research-hub.db" />
+        <ReaderHub groups={groups} recent={recent} dbPath=".data/research-hub.db" />
       </AppShell>
     );
   }
 
-  const checked = checkPdfPath(requested);
+  const checked = checkPdfPath(target);
   if (!checked.ok) {
     return (
       <AppShell providerCount={configured} topbarStatus={statusChip}>
