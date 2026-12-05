@@ -6,10 +6,11 @@ import { exportsDir } from "@/lib/pdf";
 export const runtime = "nodejs";
 
 /** Serves generated PDFs only from the exports folder: no path traversal. */
-export async function GET(request: Request) {
-  const name = new URL(request.url).searchParams.get("name") ?? "";
-  const safe = path.basename(name);
-  if (!safe || safe !== name || !safe.toLowerCase().endsWith(".pdf")) {
+export async function GET(_request: Request, { params }: { params: Promise<{ name: string }> }) {
+  const { name } = await params;
+  const decoded = decodeURIComponent(name);
+  const safe = path.basename(decoded);
+  if (!safe || safe !== decoded || !safe.toLowerCase().endsWith(".pdf")) {
     return NextResponse.json({ ok: false, error: "A .pdf file name is required" }, { status: 400 });
   }
   const file = path.join(exportsDir(), safe);

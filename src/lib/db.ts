@@ -58,6 +58,13 @@ function migrate(conn: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_papers_station ON papers(station_id);
     CREATE INDEX IF NOT EXISTS idx_focus_started ON focus_sessions(started_at);
 
+    -- Reader URLs use a short registry id so paths never appear in the URL.
+    CREATE TABLE IF NOT EXISTS papers_registry (
+      id         TEXT PRIMARY KEY,
+      pdf_path   TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
+
     -- Reader state is keyed by the PDF's path, not by a seeded paper id:
     -- a station folder is the source of truth for what exists on disk.
     CREATE TABLE IF NOT EXISTS reader_state (

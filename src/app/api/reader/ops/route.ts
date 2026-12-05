@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { checkPdfPath, exportName, exportsDir, runPdfOps, scratchPath } from "@/lib/pdf";
+import { pdfPathFromBody } from "@/lib/reader";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ type Body = {
 };
 
 function downloadUrl(out: string) {
-  return `/api/reader/download?name=${encodeURIComponent(path.basename(out))}`;
+  return `/api/reader/download/${encodeURIComponent(path.basename(out))}`;
 }
 
 export async function POST(request: Request) {
@@ -51,7 +52,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...result, download: downloadUrl(out) });
   }
 
-  const checked = checkPdfPath(typeof body.path === "string" ? body.path : "");
+  const pdfPath = pdfPathFromBody(body);
+  if (!pdfPath) {
+    return NextResponse.json({ ok: false, error: "`paperId` is required" }, { status: 400 });
+  }
+  const checked = checkPdfPath(pdfPath);
   if (!checked.ok) {
     return NextResponse.json({ ok: false, error: checked.error }, { status: checked.status });
   }
@@ -99,7 +104,7 @@ export async function GET() {
     .filter((name) => name.toLowerCase().endsWith(".pdf"))
     .map((name) => {
       const stats = fs.statSync(path.join(exportsDir(), name));
-      return { name, size: stats.size, modified: stats.mtime.toISOString(), download: `/api/reader/download?name=${encodeURIComponent(name)}` };
+      return { name, size: stats.size, modified: stats.mtime.toISOString(), download: `/api/reader/download/${encodeURIComponent(name)}` };
     })
     .sort((a, b) => b.modified.localeCompare(a.modified));
   return NextResponse.json({ ok: true, files });

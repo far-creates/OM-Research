@@ -182,7 +182,7 @@ export function listExports(): ExportedFile[] {
         name,
         size: stats.size,
         modified: stats.mtime.toISOString(),
-        download: `/api/reader/download?name=${encodeURIComponent(name)}`,
+        download: `/api/reader/download/${encodeURIComponent(name)}`,
       };
     })
     .sort((a, b) => b.modified.localeCompare(a.modified));

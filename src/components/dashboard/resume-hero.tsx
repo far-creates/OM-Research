@@ -106,7 +106,7 @@ export function ResumeHero({ data }: { data: Dashboard }) {
                 </div>
 
                 <Link
-                  href={`/reader?path=${encodeURIComponent(resume.path)}`}
+                  href={`/reader/${resume.paperId}`}
                   className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3.5 text-sm font-medium transition-colors hover:border-accent-line hover:bg-accent-soft"
                 >
                   <span>Open at page {resume.currentPage}</span>

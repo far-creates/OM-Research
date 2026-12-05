@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { registerPdfPath } from "@/lib/reader";
 
 export const runtime = "nodejs";
 
@@ -40,5 +41,5 @@ export async function POST(request: Request) {
   }
 
   fs.writeFileSync(target, Buffer.from(await file.arrayBuffer()));
-  return NextResponse.json({ ok: true, path: target });
+  return NextResponse.json({ ok: true, path: target, paperId: registerPdfPath(target) });
 }

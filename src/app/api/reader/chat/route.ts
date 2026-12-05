@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { askModel, buildSystemPrompt, listProviders, type ChatTurn } from "@/lib/ai";
 import { extractPdf } from "@/lib/pdf";
-import { addMessage, listMessages } from "@/lib/reader";
+import { addMessage, listMessages, pdfPathFromBody } from "@/lib/reader";
 
 export const runtime = "nodejs";
 
@@ -10,10 +10,11 @@ const MAX_PAGES = 12;
 const MAX_CHARS = 60_000;
 
 type Body = {
-  path?: unknown;
+  paperId?: unknown;
   threadKey?: unknown;
   scope?: unknown;
   pages?: unknown;
+  page?: unknown;
   selection?: unknown;
   cropName?: unknown;
   provider?: unknown;
@@ -21,12 +22,17 @@ type Body = {
 };
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const threadKey = url.searchParams.get("threadKey");
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    body = {};
+  }
+  const threadKey = typeof body.threadKey === "string" ? body.threadKey : "";
   return NextResponse.json({
     ok: true,
     providers: listProviders(),
-    messages: threadKey ? listMessages(threadKey) : [],
+    history: threadKey ? listMessages(threadKey) : [],
   });
 }
 
@@ -54,15 +60,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Expected a JSON body" }, { status: 400 });
   }
 
-  const path = typeof body.path === "string" ? body.path : "";
+  if (body.page === "history") {
+    const historyKey = typeof body.threadKey === "string" ? body.threadKey : "";
+    return NextResponse.json({ ok: true, history: historyKey ? listMessages(historyKey) : [] });
+  }
+
+  const path = pdfPathFromBody({ paperId: body.paperId, path: (body as { path?: unknown }).path }) ?? "";
   const question = typeof body.question === "string" ? body.question.trim() : "";
   if (!path || !question) {
-    return NextResponse.json({ ok: false, error: "`path` and `question` are required" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "`paperId` and `question` are required" }, { status: 400 });
   }
 
   const scope = body.scope === "selection" || body.scope === "crop" ? body.scope : "pages";
   const threadKey = typeof body.threadKey === "string" && body.threadKey ? body.threadKey : path;
-  const currentPage = Number(new URL(request.url).searchParams.get("page")) || 1;
+  const currentPage = Number(body.page) || 1;
 
   const probe = await extractPdf(path, currentPage > 0 ? `${currentPage}` : undefined);
   if (!probe.result.ok) {

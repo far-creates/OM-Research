@@ -15,7 +15,16 @@ export function DesktopBridge() {
     if (!bridge) return;
     return bridge.onMenuOpenPdf((selection) => {
       if (!selection) return;
-      router.push(`/reader?path=${encodeURIComponent(selection.path)}`);
+      void fetch("/api/reader/resolve", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: selection.path }),
+      })
+        .then((response) => response.json())
+        .then((data: { ok: boolean; paperId?: string }) => {
+          if (data.ok && data.paperId) router.push(`/reader/${data.paperId}`);
+        })
+        .catch(() => undefined);
     });
   }, [router]);
 

@@ -46,6 +46,7 @@ export type ReaderState = {
 };
 
 export type LibraryPaper = {
+  paperId: string;
   path: string;
   name: string;
   size: number;

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { getDb, dbPath } from "./db";
+import { registerPdfPath } from "./reader";
 
 export type StationRow = {
   id: string;
@@ -12,6 +13,7 @@ export type StationRow = {
 
 export type ResumePaper = {
   id: string;
+  paperId: string;
   path: string;
   title: string;
   pageCount: number;
@@ -81,6 +83,7 @@ export function getDashboard(): Dashboard {
   const resume: ResumePaper | undefined = recent
     ? {
         id: recent.path,
+        paperId: registerPdfPath(recent.path),
         path: recent.path,
         title: recent.title || recent.path.split("/").pop() || "Untitled paper",
         pageCount: recent.pageCount,

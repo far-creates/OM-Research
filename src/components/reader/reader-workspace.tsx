@@ -29,6 +29,7 @@ import type { AiMessage, Annotation, Crop, ProviderInfo, Rect } from "@/types/re
 
 type Props = {
   pdfPath: string;
+  paperId: string;
   fileName: string;
   fileSize: number;
   initialPage: number;
@@ -51,6 +52,7 @@ const TABS: { id: Tab; label: string; icon: typeof Highlighter }[] = [
 
 export function ReaderWorkspace({
   pdfPath,
+  paperId,
   fileName,
   fileSize,
   initialPage,
@@ -113,7 +115,7 @@ export function ReaderWorkspace({
       try {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker.min.mjs";
-        const source = `/api/reader/file?path=${encodeURIComponent(pdfPath)}`;
+        const source = `/api/reader/file/${encodeURIComponent(paperId)}`;
         // Fetch first so a refused path shows the route's reason instead of
         // pdf.js's generic "Invalid PDF structure".
         const response = await fetch(source);
@@ -154,7 +156,7 @@ export function ReaderWorkspace({
       cancelled = true;
       void opened?.destroy();
     };
-  }, [pdfPath]);
+  }, [paperId]);
 
   // Measure the stage once it exists so the page fits without reading refs in
   // render. ResizeObserver also covers sidebar and window changes.
@@ -178,11 +180,11 @@ export function ReaderWorkspace({
       void fetch("/api/reader/state", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ path: pdfPath, page, pageCount }),
+        body: JSON.stringify({ paperId, page, pageCount }),
       }).catch(() => undefined);
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [pdfPath, page, pageCount]);
+  }, [paperId, page, pageCount]);
 
   useEffect(() => {
     if (!notice) return;
@@ -233,7 +235,7 @@ export function ReaderWorkspace({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          path: pdfPath,
+          paperId,
           page: source.page,
           cropId,
           kind,
@@ -270,9 +272,11 @@ export function ReaderWorkspace({
 
   const deleteMark = async (id: string) => {
     setMarks((current) => current.filter((mark) => mark.id !== id));
-    await fetch(`/api/reader/annotations?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() =>
-      setNotice("The mark was not deleted"),
-    );
+    await fetch("/api/reader/annotations", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => setNotice("The mark was not deleted"));
   };
 
   /* ---------------- crops ---------------- */
@@ -301,7 +305,7 @@ export function ReaderWorkspace({
       const response = await fetch("/api/reader/crops", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ path: pdfPath, page, rect: pendingCrop, name: cropName }),
+        body: JSON.stringify({ paperId, page, rect: pendingCrop, name: cropName }),
       });
       const data = (await response.json()) as { ok: boolean; crop?: Crop; error?: string };
       if (!data.ok || !data.crop) {
@@ -335,7 +339,11 @@ export function ReaderWorkspace({
     setCropList((current) => current.filter((crop) => crop.id !== id));
     setMarks((current) => current.filter((mark) => mark.cropId !== id));
     if (activeCropId === id) setActiveCropId(null);
-    await fetch(`/api/reader/crops?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() =>
+    await fetch("/api/reader/crops", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() =>
       setNotice("The crop was not deleted"),
     );
   };
@@ -348,7 +356,7 @@ export function ReaderWorkspace({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           action: "crop",
-          path: pdfPath,
+          paperId,
           page: crop.page,
           box: `${crop.rect.x},${crop.rect.y},${crop.rect.x + crop.rect.w},${crop.rect.y + crop.rect.h}`,
         }),
@@ -848,8 +856,8 @@ export function ReaderWorkspace({
             {tab === "ask" ? (
               <AiPanel
                 key={activeCrop ? activeCrop.id : pdfPath}
-                pdfPath={pdfPath}
-                threadKey={activeCrop ? activeCrop.id : pdfPath}
+                paperId={paperId}
+                threadKey={activeCrop ? activeCrop.id : paperId}
                 page={activeCrop ? activeCrop.page : page}
                 pageCount={pageCount}
                 providers={providers}
@@ -862,6 +870,7 @@ export function ReaderWorkspace({
             {tab === "details" ? (
               <DetailsPanel
                 pdfPath={pdfPath}
+                paperId={paperId}
                 fileName={fileName}
                 size={fileSize}
                 meta={meta}

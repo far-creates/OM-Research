@@ -16,7 +16,7 @@ const STATE_META: Record<FolderState, { label: string; className: string; icon: 
   missing: { label: "Folder not found", className: "bg-[var(--danger)]/10 text-[var(--danger)]", icon: FolderX },
 };
 
-export function StationCard({ station }: { station: Station }) {
+export function StationCard({ station, paperIds }: { station: Station; paperIds: Record<string, string> }) {
   const [state, formAction, pending] = useActionState(locateStationFolderAction, initialStationState);
   const desktop = useDesktop();
   const folderRef = useRef<HTMLInputElement>(null);
@@ -64,7 +64,7 @@ export function StationCard({ station }: { station: Station }) {
             {station.pdfs.map((pdf) => (
               <li key={pdf.path}>
                 <Link
-                  href={`/reader?path=${encodeURIComponent(pdf.path)}`}
+                  href={`/reader/${paperIds[pdf.path] ?? ""}`}
                   className="group flex min-h-11 items-center gap-2.5 px-4 py-2 hover:bg-surface-2"
                 >
                   <FileText size={13} aria-hidden="true" className="shrink-0 text-faint group-hover:text-accent" />
