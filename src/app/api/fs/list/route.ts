@@ -25,7 +25,7 @@ function places() {
   ];
   return candidates.filter((place) => {
     try {
-      return fs.statSync(place.path).isDirectory();
+      return fs.statSync(/*turbopackIgnore: true*/ place.path).isDirectory();
     } catch {
       return false;
     }
@@ -48,10 +48,10 @@ export async function GET(request: Request) {
   const requested = url.searchParams.get("path")?.trim() ?? "";
   const wantsPdfs = url.searchParams.get("mode") === "pdf";
 
-  const target = path.resolve(expand(requested || "~"));
+  const target = path.resolve(/*turbopackIgnore: true*/ expand(requested || "~"));
   let stats: fs.Stats;
   try {
-    stats = fs.statSync(target);
+    stats = fs.statSync(/*turbopackIgnore: true*/ target);
   } catch {
     return NextResponse.json({ ok: false, error: `No folder at ${target}` }, { status: 404 });
   }
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
 
   let dirents: fs.Dirent[];
   try {
-    dirents = fs.readdirSync(target, { withFileTypes: true });
+    dirents = fs.readdirSync(/*turbopackIgnore: true*/ target, { withFileTypes: true });
   } catch {
     return NextResponse.json({ ok: false, error: `This folder cannot be read: ${target}` }, { status: 403 });
   }
@@ -69,7 +69,7 @@ export async function GET(request: Request) {
   const entries: FsEntry[] = [];
   for (const entry of dirents) {
     if (entry.name.startsWith(".")) continue;
-    const full = path.join(target, entry.name);
+    const full = path.join(/*turbopackIgnore: true*/ target, entry.name);
     if (entry.isDirectory()) {
       entries.push({ name: entry.name, path: full, kind: "dir", pdfs: pdfCount(full) });
     } else if (wantsPdfs && entry.isFile() && path.extname(entry.name).toLowerCase() === ".pdf") {
