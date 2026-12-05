@@ -1,0 +1,172 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] /Count 6 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 515 >>
+stream
+BT
+/F2 20 Tf
+64 740 Td
+(Reading without losing the thread) Tj
+ET
+BT /F1 11 Tf 64 700 Td 16 TL
+(This sample document ships with OM Research Hub so the reader can be) Tj T*
+(tried before you import anything of your own. It is six short pages of) Tj T*
+(plain text: enough to exercise search, page ranges, annotations, crop) Tj T*
+(reading and the AI panel.) Tj T*
+() Tj T*
+(Every page here is real text, not an image, so selecting a sentence) Tj T*
+(works the way it does in a paper you actually care about.) Tj T*
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 621 >>
+stream
+BT
+/F2 20 Tf
+64 740 Td
+(1. Stations and the shelf) Tj
+ET
+BT /F1 11 Tf 64 700 Td 16 TL
+(A station is a folder of PDFs you study together. The folder is) Tj T*
+(remembered by the volume and inode of the directory and by the names of) Tj T*
+(the PDFs inside it, so renaming or moving the folder does not break the) Tj T*
+(link. The stations page re-links it and keeps the old path as history.) Tj T*
+() Tj T*
+(Open the reader from a station, or paste the path of any PDF on this) Tj T*
+(machine. The last page you reached is stored per file, so returning to a) Tj T*
+(paper puts you back on the paragraph you left.) Tj T*
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 545 >>
+stream
+BT
+/F2 20 Tf
+64 740 Td
+(2. Annotations) Tj
+ET
+BT /F1 11 Tf 64 700 Td 16 TL
+(Select any text and annotate it. A highlight keeps the quoted words and) Tj T*
+(the rectangle it covered, so the mark lands in the same place at every) Tj T*
+(zoom level. A note can be attached to the same selection, or to a page) Tj T*
+(without a selection, for a thought about the whole page.) Tj T*
+() Tj T*
+(Annotations are stored in the local SQLite database next to the library,) Tj T*
+(never inside the PDF file. Exporting is a separate, explicit step.) Tj T*
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 505 >>
+stream
+BT
+/F2 20 Tf
+64 740 Td
+(3. Cropped reading) Tj
+ET
+BT /F1 11 Tf 64 700 Td 16 TL
+(A crop is a region of a page kept on its own: one figure, one table, one) Tj T*
+(paragraph that needs slow reading. Name the crop and the name shows as a) Tj T*
+(badge, so a session called 'Table 2 - ablation' is recognisable at a) Tj T*
+(glance in a list of ten.) Tj T*
+() Tj T*
+(Crops carry their own annotations and their own AI chat, scoped to the) Tj T*
+(words inside the rectangle rather than the whole paper.) Tj T*
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 588 >>
+stream
+BT
+/F2 20 Tf
+64 740 Td
+(4. AI with a page budget) Tj
+ET
+BT /F1 11 Tf 64 700 Td 16 TL
+(Sending a 300-page PDF to a model wastes context and money. Choose the) Tj T*
+(pages that matter, or annotate a passage first, and the AI panel sends) Tj T*
+(only that text. The panel reports the pages and the character count it) Tj T*
+(actually sent, so a confident answer can be traced to its evidence.) Tj T*
+() Tj T*
+(Keys stay on this machine. The app reads GEMINI_API_KEY or OPENAI_API_KEY) Tj T*
+(or ANTHROPIC_API_KEY from the environment and never writes them to the) Tj T*
+(database.) Tj T*
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 498 >>
+stream
+BT
+/F2 20 Tf
+64 740 Td
+(5. Save, split, merge) Tj
+ET
+BT /F1 11 Tf 64 700 Td 16 TL
+(Split keeps selected pages as a new PDF. Merge combines page ranges from) Tj T*
+(several files, in the order you add them. Save as copies the current file) Tj T*
+(to a new path. All three write to a folder you choose and leave the) Tj T*
+(original untouched.) Tj T*
+() Tj T*
+(Page numbers in this document run 1 to 6. Try selecting page range 2-4 in) Tj T*
+(the AI panel and asking what the sample covers.) Tj T*
+ET
+endstream
+endobj
+xref
+0 17
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000154 00000 n 
+0000000224 00000 n 
+0000000299 00000 n 
+0000000435 00000 n 
+0000001001 00000 n 
+0000001137 00000 n 
+0000001809 00000 n 
+0000001946 00000 n 
+0000002543 00000 n 
+0000002681 00000 n 
+0000003238 00000 n 
+0000003376 00000 n 
+0000004016 00000 n 
+0000004154 00000 n 
+trailer
+<< /Size 17 /Root 1 0 R >>
+startxref
+4704
+%%EOF

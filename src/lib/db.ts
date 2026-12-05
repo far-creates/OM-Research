@@ -57,6 +57,58 @@ function migrate(conn: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_papers_station ON papers(station_id);
     CREATE INDEX IF NOT EXISTS idx_focus_started ON focus_sessions(started_at);
+
+    -- Reader state is keyed by the PDF's path, not by a seeded paper id:
+    -- a station folder is the source of truth for what exists on disk.
+    CREATE TABLE IF NOT EXISTS reader_state (
+      pdf_path    TEXT PRIMARY KEY,
+      page        INTEGER NOT NULL DEFAULT 1,
+      page_count  INTEGER,
+      title       TEXT,
+      opened_at   TEXT NOT NULL
+    );
+
+    -- An annotation belongs to one PDF page. crop_id is set when the mark was
+    -- made inside a crop session; rects are fractions of the page so the mark
+    -- survives zoom changes.
+    CREATE TABLE IF NOT EXISTS annotations (
+      id         TEXT PRIMARY KEY,
+      pdf_path   TEXT NOT NULL,
+      page       INTEGER NOT NULL,
+      crop_id    TEXT,
+      kind       TEXT NOT NULL DEFAULT 'highlight',
+      color      TEXT NOT NULL DEFAULT 'accent',
+      quote      TEXT NOT NULL DEFAULT '',
+      body       TEXT NOT NULL DEFAULT '',
+      rects      TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_annotations_pdf ON annotations(pdf_path, page);
+    CREATE INDEX IF NOT EXISTS idx_annotations_crop ON annotations(crop_id);
+
+    -- A crop is a named region of a page opened as its own reading session.
+    CREATE TABLE IF NOT EXISTS crops (
+      id         TEXT PRIMARY KEY,
+      pdf_path   TEXT NOT NULL,
+      page       INTEGER NOT NULL,
+      name       TEXT NOT NULL,
+      rect       TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_crops_pdf ON crops(pdf_path, page);
+
+    -- One thread per PDF (thread_key = pdf_path) or per crop (thread_key = crop id).
+    CREATE TABLE IF NOT EXISTS ai_messages (
+      id         TEXT PRIMARY KEY,
+      thread_key TEXT NOT NULL,
+      role       TEXT NOT NULL,
+      content    TEXT NOT NULL,
+      scope      TEXT NOT NULL DEFAULT 'pages',
+      pages      TEXT NOT NULL DEFAULT '',
+      provider   TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_thread ON ai_messages(thread_key, created_at);
   `);
 
   // Folder identity: a station keeps its folder across renames and moves.
@@ -137,12 +189,48 @@ function seedIfEmpty(conn: DatabaseSync) {
   }
 }
 
+/**
+ * The bundled PDFs are the one folder that is guaranteed to exist on a fresh
+ * install, so a station for it means there is always a paper that opens.
+ */
+function ensureSampleStation(conn: DatabaseSync) {
+  const samples = path.join(process.cwd(), "public", "samples");
+  if (!fs.existsSync(samples)) return;
+
+  const real = fs.realpathSync(samples);
+  const rows = conn.prepare("SELECT id, folder_path FROM stations").all() as {
+    id: string;
+    folder_path: string;
+  }[];
+  const linked = rows.some((row) => {
+    try {
+      return fs.realpathSync(row.folder_path) === real;
+    } catch {
+      return false;
+    }
+  });
+  if (linked) return;
+
+  conn
+    .prepare(
+      "INSERT OR IGNORE INTO stations (id, name, summary, folder_path, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(
+      "stn-samples",
+      "Sample library",
+      "Papers that ship with the app, so the reader can be tried before you import your own.",
+      real,
+      new Date().toISOString(),
+    );
+}
+
 export function getDb(): DatabaseSync {
   if (db) return db;
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   db = new DatabaseSync(DB_PATH);
   migrate(db);
   seedIfEmpty(db);
+  ensureSampleStation(db);
   return db;
 }
 
