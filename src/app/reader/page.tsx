@@ -76,19 +76,23 @@ export default async function ReaderPage({ searchParams }: { searchParams: Promi
   const stats = fs.statSync(checked.path);
   const state = getReaderState(checked.path);
   const fileName = path.basename(checked.path);
-  const extraction = await extractPdf(checked.path, "1-5");
-  const meta = extraction.result.ok
-    ? {
-        pageCount: extraction.result.pageCount,
-        title: extraction.result.title,
-        metadata: extraction.result.metadata ?? {},
-        sizes: extraction.result.sizes ?? [],
-      }
-    : null;
+  const meta = await extractPdf(checked.path, "1-5", { timeoutMs: 20_000 })
+    .then((extraction) =>
+      extraction.result.ok
+        ? {
+            pageCount: extraction.result.pageCount,
+            title: extraction.result.title,
+            metadata: extraction.result.metadata ?? {},
+            sizes: extraction.result.sizes ?? [],
+          }
+        : null,
+    )
+    .catch(() => null);
 
   return (
     <AppShell providerCount={configured} topbarStatus={statusChip}>
       <ReaderWorkspace
+        key={checked.path}
         pdfPath={checked.path}
         fileName={fileName}
         fileSize={stats.size}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bookmark, Clock3, MessageSquareQuote } from "lucide-react";
+import { ArrowRight, Bookmark, MessageSquareQuote } from "lucide-react";
 import type { Dashboard } from "@/lib/queries";
 import { relativeTime } from "@/lib/format";
 
@@ -76,11 +76,10 @@ export function ResumeHero({ data }: { data: Dashboard }) {
               </div>
 
               <div className="px-4 pb-4 pt-4 sm:px-5">
-                <p className="text-2xs uppercase tracking-[0.08em] text-faint">
-                  {resume.stationName} · {resume.year}
+                <p className="truncate text-2xs uppercase tracking-[0.08em] text-faint" title={resume.path}>
+                  {resume.path}
                 </p>
                 <h2 className="mt-1.5 text-md font-semibold leading-snug">{resume.title}</h2>
-                <p className="mt-1 text-xs text-muted">{resume.authors}</p>
 
                 <div className="mt-4">
                   <div
@@ -97,9 +96,8 @@ export function ResumeHero({ data }: { data: Dashboard }) {
                     />
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <Clock3 size={12} aria-hidden="true" />
-                      <span className="tnum">{resume.minutesLeft} min left in this paper</span>
+                    <span className="tnum">
+                      Page {resume.currentPage} of {resume.pageCount}
                     </span>
                     <span className="tnum">
                       {Math.round((resume.currentPage / resume.pageCount) * 100)}%
@@ -108,7 +106,7 @@ export function ResumeHero({ data }: { data: Dashboard }) {
                 </div>
 
                 <Link
-                  href="/reader"
+                  href={`/reader?path=${encodeURIComponent(resume.path)}`}
                   className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3.5 text-sm font-medium transition-colors hover:border-accent-line hover:bg-accent-soft"
                 >
                   <span>Open at page {resume.currentPage}</span>

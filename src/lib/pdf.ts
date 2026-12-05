@@ -60,14 +60,24 @@ export function checkPdfPath(requestedPath: string): { ok: true; path: string } 
   if (!requestedPath || !requestedPath.trim()) {
     return { ok: false, error: "No file path given", status: 400 };
   }
-  const filePath = path.resolve(requestedPath.trim());
-  if (path.extname(filePath).toLowerCase() !== ".pdf") {
+  // Copied paths arrive quoted, and a leading ~ means the home folder.
+  const cleaned = requestedPath.trim().replace(/^["'`]|["'`]$/g, "").trim();
+  const home = os.homedir();
+  const expanded = cleaned === "~" ? home : cleaned.startsWith("~/") ? path.join(home, cleaned.slice(2)) : cleaned;
+  const full = path.resolve(expanded);
+  if (path.extname(full).toLowerCase() !== ".pdf") {
     return { ok: false, error: "Only .pdf files are supported", status: 400 };
   }
-  if (!fs.existsSync(filePath)) {
-    return { ok: false, error: `No file at ${filePath}`, status: 404 };
+  let stats: fs.Stats | undefined;
+  try {
+    stats = fs.statSync(full);
+  } catch {
+    stats = undefined;
   }
-  return { ok: true, path: filePath };
+  if (!stats || !stats.isFile()) {
+    return { ok: false, error: `No file at ${full}`, status: 404 };
+  }
+  return { ok: true, path: full };
 }
 
 function pageRange(value: string | undefined, allowAll = false) {
@@ -110,7 +120,7 @@ function failure(error: unknown) {
 export async function extractPdf(
   requestedPath: string,
   pages?: string,
-  options: { full?: boolean } = {},
+  options: { full?: boolean; timeoutMs?: number } = {},
 ): Promise<{ status: number; result: ExtractionResult }> {
   const checked = checkPdfPath(requestedPath);
   if (!checked.ok) {
@@ -127,7 +137,10 @@ export async function extractPdf(
 
   try {
     const python = resolvePython();
-    const { stdout } = await run(python, args, { timeout: 120_000, maxBuffer: 32 * 1024 * 1024 });
+    const { stdout } = await run(python, args, {
+      timeout: options.timeoutMs ?? 120_000,
+      maxBuffer: 32 * 1024 * 1024,
+    });
     return { status: 200, result: JSON.parse(stdout) as ExtractionResult };
   } catch (error) {
     return { status: 500, result: { ok: false, error: failure(error) } };

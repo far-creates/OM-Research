@@ -13,9 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { OpenPdfButton } from "@/components/desktop/open-pdf-button";
 import { getModule, modules } from "@/lib/modules";
-import { extractPdf } from "@/lib/pdf";
 import { getDashboard } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +36,7 @@ export async function generateMetadata({
   return { title: definition ? `${definition.name} — OM Research Hub` : "Not found" };
 }
 
-export default async function ModulePage({ params, searchParams }: PageProps<"/[module]">) {
+export default async function ModulePage({ params }: PageProps<"/[module]">) {
   const { module: slug } = await params;
   const definition = getModule(slug);
   if (!definition) notFound();
@@ -46,70 +44,6 @@ export default async function ModulePage({ params, searchParams }: PageProps<"/[
   const data = getDashboard();
   const Icon = icons[definition.slug] ?? Library;
   const configured = data.providers.filter((provider) => provider.configured);
-  const query = await searchParams;
-  const requestedPath = typeof query.path === "string" ? query.path : null;
-  const readerPath = definition.slug === "reader" ? requestedPath : null;
-
-  if (readerPath) {
-    const { result } = await extractPdf(readerPath);
-    return (
-      <AppShell
-        providerCount={configured.length}
-        topbarStatus={
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-body">
-            <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
-            Local library
-          </span>
-        }
-      >
-        <div className="mx-auto max-w-[820px] py-2">
-          <Link
-            href="/reader"
-            className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted hover:text-ink"
-          >
-            <ArrowLeft size={13} aria-hidden="true" />
-            Close paper
-          </Link>
-
-          <div className="mt-4 flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-line bg-surface text-accent shadow-[var(--shadow-1)]">
-              <BookOpen size={19} strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="eyebrow">
-                Reader · {result.ok ? `${result.pageCount} ${result.pageCount === 1 ? "page" : "pages"}` : "unavailable"}
-              </p>
-              <h1 className="mt-1 truncate text-xl font-semibold tracking-tight">
-                {result.ok ? (result.title ?? readerPath.split("/").pop()) : "Could not open this paper"}
-              </h1>
-            </div>
-          </div>
-
-          <p className="mt-2 break-all font-mono text-2xs text-faint">{readerPath}</p>
-
-          {result.ok ? (
-            <div className="mt-5 space-y-3">
-              {result.pages.map((page) => (
-                <article key={page.page} className="card p-4 sm:p-5">
-                  <h2 className="eyebrow flex items-center justify-between">
-                    <span>Page {page.page}</span>
-                    <span className="tnum text-faint">{page.chars} chars</span>
-                  </h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-body">
-                    {page.preview || "This page has no extractable text (it may be a scanned image)."}
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-4 rounded-[var(--radius-sm)] border border-line bg-surface p-3 text-sm text-body">
-              {result.error}
-            </p>
-          )}
-        </div>
-      </AppShell>
-    );
-  }
 
   return (
     <AppShell
@@ -144,8 +78,6 @@ export default async function ModulePage({ params, searchParams }: PageProps<"/[
         </div>
 
         <p className="mt-4 max-w-[62ch] text-md leading-relaxed text-body">{definition.summary}</p>
-
-        {definition.slug === "reader" ? <OpenPdfButton /> : null}
 
         <div className="mt-6 grid gap-3 sm:grid-cols-[1.25fr_1fr]">
           <section className="card p-4 sm:p-5">

@@ -3,18 +3,19 @@
 import { useRouter } from "next/navigation";
 import { FolderOpen } from "lucide-react";
 import { useState } from "react";
+import { useDesktop } from "./use-desktop";
 
 /** Native file dialog through the preload bridge; absent in a plain browser. */
 export function OpenPdfButton() {
   const router = useRouter();
+  const desktop = useDesktop();
   const [busy, setBusy] = useState(false);
 
-  if (typeof window === "undefined" || !window.desktop) return null;
-
   const open = async () => {
+    if (!desktop) return;
     setBusy(true);
     try {
-      const selection = await window.desktop?.choosePdf();
+      const selection = await desktop.choosePdf();
       if (selection) router.push(`/reader?path=${encodeURIComponent(selection.path)}`);
     } finally {
       setBusy(false);

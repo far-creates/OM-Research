@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { DocumentInitParameters } from "pdfjs-dist/types/src/display/api";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -112,7 +113,28 @@ export function ReaderWorkspace({
       try {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = "/pdf-worker.min.mjs";
-        const task = pdfjs.getDocument({ url: `/api/reader/file?path=${encodeURIComponent(pdfPath)}` });
+        const source = `/api/reader/file?path=${encodeURIComponent(pdfPath)}`;
+        // Fetch first so a refused path shows the route's reason instead of
+        // pdf.js's generic "Invalid PDF structure".
+        const response = await fetch(source);
+        if (!response.ok) {
+          let reason = `HTTP ${response.status}`;
+          try {
+            const body = (await response.json()) as { error?: string };
+            if (body?.error) reason = `${reason} — ${body.error}`;
+          } catch {
+            // The body was not our JSON error; the status alone is the reason.
+          }
+          throw new Error(`The PDF could not be loaded (${reason})`);
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const parameters: DocumentInitParameters = {
+          data: bytes,
+          cMapUrl: "/cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "/standard_fonts/",
+        };
+        const task = pdfjs.getDocument(parameters);
         const document = await task.promise;
         if (cancelled) {
           void document.destroy();

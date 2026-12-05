@@ -12,13 +12,10 @@ export type StationRow = {
 
 export type ResumePaper = {
   id: string;
+  path: string;
   title: string;
-  authors: string;
-  year: number;
-  stationName: string;
   pageCount: number;
   currentPage: number;
-  minutesLeft: number;
   lastOpened: string;
 };
 
@@ -56,29 +53,43 @@ export function getDashboard(): Dashboard {
     )
     .get() as { papers: number; stations: number };
 
-  const resume = db
+  // Resume points at a file that still exists: reader_state is the only place
+  // that knows a real path was opened.
+  type ResumeRow = {
+    path: string;
+    currentPage: number;
+    pageCount: number;
+    title: string | null;
+    lastOpened: string;
+  };
+  const recentStates = db
     .prepare(
-      `SELECT p.id, p.title, p.authors, p.year, p.page_count AS pageCount,
-              p.current_page AS currentPage, p.minutes_left AS minutesLeft,
-              p.last_opened AS lastOpened, s.name AS stationName
-         FROM papers p JOIN stations s ON s.id = p.station_id
-        WHERE p.current_page > 0
-        ORDER BY p.last_opened DESC
-        LIMIT 1`,
+      `SELECT pdf_path AS path, page AS currentPage, page_count AS pageCount,
+              title, opened_at AS lastOpened
+         FROM reader_state
+        ORDER BY opened_at DESC
+        LIMIT 10`,
     )
-    .get() as ResumePaper | undefined;
+    .all() as ResumeRow[];
+  const recent = recentStates.find((row) => {
+    try {
+      return fs.statSync(row.path).isFile();
+    } catch {
+      return false;
+    }
+  });
+  const resume: ResumePaper | undefined = recent
+    ? {
+        id: recent.path,
+        path: recent.path,
+        title: recent.title || recent.path.split("/").pop() || "Untitled paper",
+        pageCount: recent.pageCount,
+        currentPage: recent.currentPage,
+        lastOpened: recent.lastOpened,
+      }
+    : undefined;
 
-  const openQuestions = resume
-    ? (
-        db
-          .prepare(
-            `SELECT body FROM questions
-              WHERE paper_id = ? AND answered = 0
-              ORDER BY created_at DESC LIMIT 4`,
-          )
-          .all(resume.id) as { body: string }[]
-      ).map((row) => row.body)
-    : [];
+  const openQuestions: string[] = [];
 
   const stations = db
     .prepare(
