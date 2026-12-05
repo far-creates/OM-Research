@@ -2,10 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createStation, locateStationFolder, removeStation } from "@/lib/stations";
-
-export type StationFormState = { status: "idle" | "ok" | "error"; message: string };
-
-export const initialStationState: StationFormState = { status: "idle", message: "" };
+import type { StationFormState } from "./state";
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);

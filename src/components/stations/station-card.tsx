@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { FileText, FolderCheck, FolderOpen, FolderSearch, FolderX } from "lucide-react";
 import { useActionState, useRef } from "react";
-import { initialStationState, locateStationFolderAction } from "@/app/stations/actions";
+import { locateStationFolderAction } from "@/app/stations/actions";
+import { initialStationState } from "@/app/stations/state";
 import { useDesktop } from "@/components/desktop/use-desktop";
 import { formatBytes } from "@/lib/format";
 import type { FolderState, Station } from "@/lib/stations";

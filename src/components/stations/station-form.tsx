@@ -2,7 +2,8 @@
 
 import { FolderOpen, Plus } from "lucide-react";
 import { useActionState, useEffect, useRef } from "react";
-import { createStationAction, initialStationState } from "@/app/stations/actions";
+import { createStationAction } from "@/app/stations/actions";
+import { initialStationState } from "@/app/stations/state";
 import { useDesktop } from "@/components/desktop/use-desktop";
 
 export function StationForm() {
