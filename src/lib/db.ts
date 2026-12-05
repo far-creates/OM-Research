@@ -58,6 +58,19 @@ function migrate(conn: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_papers_station ON papers(station_id);
     CREATE INDEX IF NOT EXISTS idx_focus_started ON focus_sessions(started_at);
   `);
+
+  // Folder identity: a station keeps its folder across renames and moves.
+  addColumnIfMissing(conn, "stations", "folder_device", "TEXT");
+  addColumnIfMissing(conn, "stations", "folder_inode", "TEXT");
+  addColumnIfMissing(conn, "stations", "folder_signature", "TEXT");
+  addColumnIfMissing(conn, "stations", "previous_path", "TEXT");
+  addColumnIfMissing(conn, "stations", "verified_at", "TEXT");
+}
+
+function addColumnIfMissing(conn: DatabaseSync, table: string, column: string, definition: string) {
+  const columns = conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (columns.some((existing) => existing.name === column)) return;
+  conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
 function seedIfEmpty(conn: DatabaseSync) {

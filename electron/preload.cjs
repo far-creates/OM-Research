@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const { CHANNELS, ALLOWED_INVOKE, ALLOWED_EVENTS } = require("./channels.cjs");
 
-// Nothing on Node or `ipcRenderer` reaches the page: only these three calls do.
+// Nothing on Node or `ipcRenderer` reaches the page: only these calls do.
 function invoke(channel, payload) {
   if (!ALLOWED_INVOKE.has(channel)) {
     return Promise.reject(new Error(`Blocked channel: ${channel}`));
@@ -22,6 +22,7 @@ function subscribe(channel, listener) {
 contextBridge.exposeInMainWorld("desktop", {
   isDesktop: true,
   choosePdf: () => invoke(CHANNELS.choosePdf),
+  chooseFolder: () => invoke(CHANNELS.chooseFolder),
   getAppInfo: () => invoke(CHANNELS.appInfo),
   onMenuOpenPdf: (listener) => subscribe(CHANNELS.menuOpenPdf, listener),
 });
